@@ -55,8 +55,6 @@ def repondre_question(question):
         n_results=3
     )
 
-    print("--- CHUNKS RÉCUPÉRÉS ---")
-
     chunks_pertinents = resultats["documents"][0]
     metadonnees_pertinentes = resultats["metadatas"][0]
 
