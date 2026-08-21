@@ -24,7 +24,7 @@ def decouper_en_chunks(texte, taille=500, overlap=50):
     return chunks
 
 
-def indexer_pdf(chemin_fichier, nom_fichier):
+def indexer_pdf(chemin_fichier, nom_fichier, type_document="cours"):
     reader = PdfReader(chemin_fichier)
     chunks = []
     metadonnees = []
@@ -33,7 +33,7 @@ def indexer_pdf(chemin_fichier, nom_fichier):
         texte_page = page.extract_text()
         for c in decouper_en_chunks(texte_page):
             chunks.append(c)
-            metadonnees.append({"source": nom_fichier, "page": num_page})
+            metadonnees.append({"source": nom_fichier, "page": num_page,  "type": type_document })
 
     embeddings = modele.encode(chunks)
 
@@ -87,4 +87,36 @@ Réponse :"""
 
     reponse = requests.post("https://api.groq.com/openai/v1/chat/completions", json=donnees, headers=headers)
     resultat = reponse.json()
+    return resultat["choices"][0]["message"]["content"]
+
+def generer_quiz(nombre_questions=5):
+    resultats_annales = collection.get(where={"type": "annale"})
+    resultats_cours = collection.get(where={"type": "cours"})
+
+    if len(resultats_annales["documents"]) == 0:
+        return "Aucune annale indexée pour l'instant. Uploade une annale avec type='annale' d'abord."
+
+    contexte_annales = "\n\n".join(resultats_annales["documents"][:20])
+    contexte_cours = "\n\n".join(resultats_cours["documents"][:20])
+
+    prompt = f"""Voici des extraits d'anciens sujets d'examens (annales) :
+{contexte_annales}
+
+Voici des extraits de cours correspondants :
+{contexte_cours}
+
+En analysant les annales, identifie les thèmes/notions qui reviennent le plus souvent.
+Génère ensuite un quiz de {nombre_questions} questions ciblant précisément ces thèmes récurrents, en utilisant le contenu des cours pour formuler des réponses précises et correctes.
+
+Pour chaque question : la question, la réponse correcte en prose, et une brève mention de pourquoi ce thème est important (fréquence dans les annales)."""
+
+    headers = {"Authorization": f"Bearer {cle_api}", "Content-Type": "application/json"}
+    donnees = {
+        "model": "openai/gpt-oss-120b",
+        "messages": [{"role": "user", "content": prompt}]
+    }
+
+    reponse = requests.post("https://api.groq.com/openai/v1/chat/completions", json=donnees, headers=headers)
+    resultat = reponse.json()
+
     return resultat["choices"][0]["message"]["content"]

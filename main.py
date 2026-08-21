@@ -1,6 +1,6 @@
-from fastapi import FastAPI, UploadFile
+from fastapi import FastAPI, UploadFile, Form
 from pydantic import BaseModel
-from rag import repondre_question, indexer_pdf
+from rag import repondre_question, indexer_pdf, generer_quiz 
 import shutil
 
 app = FastAPI()
@@ -18,10 +18,16 @@ def poser_question(question: Question):
     return {"reponse": reponse}
 
 @app.post("/upload")
-def uploader_pdf(fichier: UploadFile):
+def uploader_pdf(fichier: UploadFile, type_document: str = Form("cours")):
     chemin_temporaire = f"temp_{fichier.filename}"
     with open(chemin_temporaire, "wb") as f:
         shutil.copyfileobj(fichier.file, f)
 
-    nb_chunks = indexer_pdf(chemin_temporaire, fichier.filename)
-    return {"message": f"{fichier.filename} indexé avec succès", "chunks_crees": nb_chunks}
+    nb_chunks = indexer_pdf(chemin_temporaire, fichier.filename, type_document)
+    return {"message": f"{fichier.filename} indexé avec succès ({type_document})", "chunks_crees": nb_chunks}
+
+@app.get("/quiz")
+def endpoint_quiz():
+    quiz = generer_quiz()
+    return {"quiz": quiz}
+    
